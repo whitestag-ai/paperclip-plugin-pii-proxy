@@ -28,9 +28,9 @@ const manifest: PaperclipPluginManifestV1 = {
     "GDPR-compliant anonymisation gate for agent LLM calls. Routes Anthropic (and soon OpenAI) traffic through a local pii-proxy so names, emails, bank details, and trade secrets never leave the continent in plaintext.",
   author: "WHITESTAG.AI",
   categories: ["workspace"],
-  capabilities: [
-    // No UI capabilities yet — a settings panel follows in a later release.
-  ],
+  // Upstream hosts (v2026.1214+) reject an empty capability list. agents.read
+  // is the least-privilege fit: the hook only reads the pending agent run.
+  capabilities: ["agents.read"],
   entrypoints: {
     worker: "./dist/worker.js",
   },
