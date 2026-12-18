@@ -54,7 +54,9 @@ describe("pii-proxy worker — Konfiguration", () => {
   });
 
   it("ohne Konfiguration wird ein Cloud-Lauf blockiert (fail-closed)", async () => {
-    await def.setup(upstreamHarness().ctx);
+    const harness = upstreamHarness();
+    vi.spyOn(harness.ctx.config, "get").mockRejectedValue(new Error("plugin config not found"));
+    await def.setup(harness.ctx);
     const result = await def.onBeforeAdapterExecute(hookInput("claude_local"));
     expect(result && "block" in result ? result.block?.reason : undefined).toBe("pii_proxy_not_configured");
   });
@@ -70,6 +72,16 @@ describe("pii-proxy worker — Konfiguration", () => {
     await def.onConfigChanged(config, { companyId: "c1" });
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ status: "ok", classifier: "reachable" }), { status: 200, headers: { "content-type": "application/json" } }));
     const result = await def.onBeforeAdapterExecute(hookInput("claude_local"));
+    expect(result && "block" in result ? result.block : undefined).toBeUndefined();
+    expect(result && "env" in result ? result.env?.ANTHROPIC_BASE_URL : undefined).toMatch(/^http:\/\/dpo\.test:4711/);
+  });
+
+  it("ohne erneute Lieferung holt der Hook die Konfiguration mit der Company des Laufs nach", async () => {
+    const harness = upstreamHarness();
+    await def.setup(harness.ctx);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ status: "ok", classifier: "reachable" }), { status: 200, headers: { "content-type": "application/json" } }));
+    const result = await def.onBeforeAdapterExecute(hookInput("claude_local"));
+    expect(harness.ctx.config.get).toHaveBeenCalledWith("c1");
     expect(result && "block" in result ? result.block : undefined).toBeUndefined();
     expect(result && "env" in result ? result.env?.ANTHROPIC_BASE_URL : undefined).toMatch(/^http:\/\/dpo\.test:4711/);
   });

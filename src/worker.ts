@@ -99,6 +99,21 @@ const plugin = definePlugin({
   async onBeforeAdapterExecute(
     input: BeforeAdapterExecuteParams,
   ): Promise<BeforeAdapterExecuteResult | void> {
+    if (!configured && ctx) {
+      // Nach einem blossen Worker-Neustart liefert der Upstream-Host die
+      // Konfiguration nicht erneut; mit der Company des Laufs nachholen.
+      try {
+        const get = ctx.config.get as unknown as (companyId?: string) => Promise<unknown>;
+        currentConfig = normalizeConfig(await get.call(ctx.config, input.companyId));
+        configured = true;
+        ctx.logger.info(`${PLUGIN_NAME}: config loaded lazily`, { companyId: input.companyId });
+      } catch (err) {
+        ctx.logger.warn(`${PLUGIN_NAME}: lazy config load failed`, {
+          companyId: input.companyId,
+          reason: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
     if (!configured) {
       // Ohne Konfiguration kennen wir weder DPO-Adresse noch Schlüssel. Für
       // Cloud-Adapter heißt das: blockieren. Lokale Adapter betrifft das nicht.
